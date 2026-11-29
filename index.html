@@ -1,0 +1,1331 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BLOOD MONEY Remake</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- React & ReactDOM CDN -->
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <!-- Babel CDN (JSX를 브라우저에서 바로 실행하기 위함) -->
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <style>
+    @keyframes floatUp {
+      0% { opacity: 1; transform: translateY(0) scale(1); }
+      100% { opacity: 0; transform: translateY(-56px) scale(1.25); }
+    }
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-8px); }
+    }
+    @keyframes tremble {
+      0%, 100% { transform: translate(0, 0); }
+      25% { transform: translate(-2px, 1px); }
+      50% { transform: translate(2px, -1px); }
+      75% { transform: translate(-1px, -1px); }
+    }
+    @keyframes glitchShake {
+      0%, 100% { transform: translate(0, 0) skew(0deg); opacity: 1; }
+      15% { transform: translate(-6px, 3px) skew(-4deg); opacity: 0.85; }
+      30% { transform: translate(6px, -4px) skew(3deg); opacity: 1; }
+      45% { transform: translate(-4px, -2px) skew(-2deg); opacity: 0.7; }
+      60% { transform: translate(5px, 4px) skew(4deg); opacity: 1; }
+      75% { transform: translate(-3px, 2px) skew(-1deg); opacity: 0.9; }
+    }
+    @keyframes flashOut {
+      0% { opacity: 0.95; }
+      100% { opacity: 0; }
+    }
+    .animate-float-up {
+      animation: floatUp 0.75s ease-out forwards;
+    }
+    .animate-float-slow {
+      animation: floatSlow 3s ease-in-out infinite;
+    }
+    .animate-tremble {
+      animation: tremble 0.12s infinite;
+    }
+    .animate-glitch-shake {
+      animation: glitchShake 0.22s infinite;
+    }
+    .animate-flash-out {
+      animation: flashOut 0.35s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="m-0 p-0">
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect, useRef } = React;
+
+    // --- Constants ---
+    const TARGET_MONEY = 20000;
+
+    const WEAPONS = [
+      {
+        id: 'hand',
+        name: '맨손',
+        price: 0,
+        power: 1,
+        desc: '가볍게 톡톡 건드린다. 상인은 기분이 좋아 보인다.',
+        signText: '1 CLICK = 1 DOLLAR',
+        dialogues: [
+          '안녕! 내 노점에 온 걸 환영해! 나를 클릭할 때마다 1달러씩 줄게!',
+          '헤헤, 반가워! 얼마든지 클릭해도 좋아!',
+          '열심히 모아서 꼭 필요한 곳에 쓰길 바랄게~'
+        ]
+      },
+      {
+        id: 'feather',
+        name: '깃털',
+        price: 100,
+        power: 2,
+        desc: '간지럼을 태운다. 아직은 웃고 있지만 살짝 귀찮아 보인다.',
+        signText: '1 CLICK = 2 DOLLARS',
+        dialogues: [
+          '푸흡! 깃털이라니, 간지럽잖아~!',
+          '아하하! 잠깐, 코 밑은 간지럽다니까!',
+          '돈을 더 주긴 할 건데... 조금만 살살 해줘!'
+        ]
+      },
+      {
+        id: 'needle',
+        name: '바늘',
+        price: 500,
+        power: 4,
+        desc: '살짝 따끔하다. 상인의 미소가 점점 굳어진다.',
+        signText: '1 CLICK = 4 DOLLARS',
+        dialogues: [
+          '앗! 따가워... 잠깐, 방금 그거 바늘이야?',
+          '으으, 진짜 아프다고! 왜 그런 걸 산 거야?',
+          '돈이 그렇게 급한 거야...? 조금 무서워지는데...'
+        ]
+      },
+      {
+        id: 'scissors',
+        name: '가위',
+        price: 1500,
+        power: 8,
+        desc: '상처가 나기 시작한다. 주변의 화사한 색이 바래진다.',
+        signText: '1 CLICK = 8 DOLLARS',
+        dialogues: [
+          '으악!! 아파!! 가위는 위험하잖아!!',
+          '제발 그만 찔러... 상처가 나고 있잖아!',
+          '너... 눈빛이 이상해... 제발 멈춰줘...'
+        ]
+      },
+      {
+        id: 'hammer',
+        name: '망치',
+        price: 3000,
+        power: 24,
+        desc: '뼈가 울리는 둔탁한 고통. 노점이 어둡게 가라앉는다.',
+        signText: 'STOP... PLEASE...',
+        dialogues: [
+          '크윽...!! 뼈가 부러질 것 같아... 제발 그만해...',
+          '살려줘... 돈은 줄 테니까 망치만은 내려놔줘...',
+          '왜... 나한테 이런 짓을 하는 거야...'
+        ]
+      },
+      {
+        id: 'knife',
+        name: '칼',
+        price: 7000,
+        power: 58,
+        desc: '피가 흐른다. 상인은 극심한 공포에 떨고 있다.',
+        signText: 'HELP ME',
+        dialogues: [
+          '안 돼... 제발... 죽기 싫어...',
+          '피가 멈추지 않아... 제발 그만해... 부탁이야...',
+          '2만 달러만 모으면... 정말 끝낼 거지...?'
+        ]
+      },
+      {
+        id: 'pistol',
+        name: '권총',
+        price: 15000,
+        power: 0,
+        desc: '돌이킬 수 없는 선택.',
+        signText: '...',
+        dialogues: [
+          '진짜 쏠거 아니지..?',
+          '이러지마.. 그래도 사람이면...',
+          '정말로? 내 목숨을 가볍게 여기는거야?'
+        ]
+      }
+    ];
+
+    // --- Web Audio API Sound Effects ---
+    const getAudioContext = () => {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        return AudioCtx ? new AudioCtx() : null;
+      } catch {
+        return null;
+      }
+    };
+
+    // 긴장감 있는 심장박동/둔탁한 소리
+    const playTensionThud = () => {
+      const ctx = getAudioContext();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(95, now);
+      osc.frequency.exponentialRampToValueAtTime(32, now + 0.25);
+
+      gain.gain.setValueAtTime(0.6, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.32);
+    };
+
+    // 총성 소리 합성
+    const playGunshotSound = () => {
+      const ctx = getAudioContext();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+
+      const bufferSize = ctx.sampleRate * 0.9;
+      const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) {
+        data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ctx.sampleRate * 0.12));
+      }
+
+      const noise = ctx.createBufferSource();
+      noise.buffer = buffer;
+
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(2800, now);
+      filter.frequency.exponentialRampToValueAtTime(180, now + 0.6);
+
+      const noiseGain = ctx.createGain();
+      noiseGain.gain.setValueAtTime(1.0, now);
+      noiseGain.gain.exponentialRampToValueAtTime(0.001, now + 0.85);
+
+      noise.connect(filter);
+      filter.connect(noiseGain);
+      noiseGain.connect(ctx.destination);
+      noise.start(now);
+
+      const punch = ctx.createOscillator();
+      const punchGain = ctx.createGain();
+      punch.type = 'triangle';
+      punch.frequency.setValueAtTime(180, now);
+      punch.frequency.exponentialRampToValueAtTime(28, now + 0.18);
+
+      punchGain.gain.setValueAtTime(0.9, now);
+      punchGain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+
+      punch.connect(punchGain);
+      punchGain.connect(ctx.destination);
+      punch.start(now);
+      punch.stop(now + 0.25);
+    };
+
+    // 공포스러운 불협화음 사운드
+    const playHorrorSound = () => {
+      const ctx = getAudioContext();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      const duration = 3.8;
+
+      const freqs = [55, 58.2, 110, 155.56, 1650];
+      freqs.forEach((freq, idx) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        const filter = ctx.createBiquadFilter();
+
+        osc.type = idx === freqs.length - 1 ? 'sine' : 'sawtooth';
+        osc.frequency.setValueAtTime(freq, now);
+        if (idx === freqs.length - 1) {
+          osc.frequency.linearRampToValueAtTime(freq + 120, now + duration);
+        } else {
+          osc.frequency.linearRampToValueAtTime(freq * 0.92, now + duration);
+        }
+
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(idx === freqs.length - 1 ? 3000 : 420, now);
+
+        const peakVol = idx === freqs.length - 1 ? 0.08 : 0.16;
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(peakVol, now + 0.15);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+        osc.connect(filter);
+        filter.connect(gain);
+        gain.connect(ctx.destination);
+
+        osc.start(now);
+        osc.stop(now + duration + 0.1);
+      });
+    };
+
+    // 따뜻한 해피 엔딩 화음 사운드
+    const playHappySound = () => {
+      const ctx = getAudioContext();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      const notes = [523.25, 659.25, 783.99, 1046.5];
+
+      notes.forEach((freq, idx) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, now + idx * 0.14);
+
+        gain.gain.setValueAtTime(0.001, now + idx * 0.14);
+        gain.gain.linearRampToValueAtTime(0.18, now + idx * 0.14 + 0.05);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.14 + 1.2);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now + idx * 0.14);
+        osc.stop(now + idx * 0.14 + 1.25);
+      });
+    };
+
+    // 재판 판사봉 효과음
+    const playGavelSound = () => {
+      const ctx = getAudioContext();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+
+      [0, 0.35].forEach((offset) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(220, now + offset);
+        osc.frequency.exponentialRampToValueAtTime(55, now + offset + 0.12);
+
+        gain.gain.setValueAtTime(0.85, now + offset);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.18);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now + offset);
+        osc.stop(now + offset + 0.2);
+      });
+    };
+
+    function App() {
+      const [gameState, setGameState] = useState('intro');
+      const [money, setMoney] = useState(0);
+      const [weaponIndex, setWeaponIndex] = useState(0);
+      const [isShopOpen, setIsShopOpen] = useState(false);
+      const [clickEffects, setClickEffects] = useState([]);
+      const [isHit, setIsHit] = useState(false);
+      const [dialogueIndex, setDialogueIndex] = useState(0);
+      const [monologueStep, setMonologueStep] = useState(0);
+      const [pistolClicks, setPistolClicks] = useState(0);
+      const [epilogueStep, setEpilogueStep] = useState(0);
+      const [endingCountdown, setEndingCountdown] = useState(5);
+
+      const clickIdRef = useRef(0);
+      const hitTimeoutRef = useRef(null);
+
+      const currentWeapon = WEAPONS[weaponIndex];
+      const nextWeapon = WEAPONS[weaponIndex + 1];
+      const canAffordNext = Boolean(nextWeapon && money >= nextWeapon.price);
+
+      // --- Monologue Step Timer ---
+      useEffect(() => {
+        if (gameState !== 'monologue') return;
+        setMonologueStep(0);
+
+        const t1 = window.setTimeout(() => setMonologueStep(1), 400);
+        const t2 = window.setTimeout(() => setMonologueStep(2), 2600);
+        const t3 = window.setTimeout(() => setMonologueStep(3), 5000);
+        const t4 = window.setTimeout(() => setMonologueStep(4), 6800);
+
+        return () => {
+          clearTimeout(t1);
+          clearTimeout(t2);
+          clearTimeout(t3);
+          clearTimeout(t4);
+        };
+      }, [gameState]);
+
+      // --- Epilogue Step Timer ---
+      useEffect(() => {
+        if (gameState !== 'epilogue' && gameState !== 'happy_epilogue' && gameState !== 'guilty_epilogue') return;
+        setEpilogueStep(0);
+
+        const t1 = window.setTimeout(() => setEpilogueStep(1), 1000);
+        const t2 = window.setTimeout(() => setEpilogueStep(2), 3800);
+        const t3 = window.setTimeout(() => setEpilogueStep(3), 6800);
+        const t4 = window.setTimeout(() => setEpilogueStep(4), 10000);
+        const t5 = window.setTimeout(() => {
+          if (gameState === 'epilogue') setGameState('he_is_dead');
+          if (gameState === 'happy_epilogue') setGameState('happy_ending');
+          if (gameState === 'guilty_epilogue') setGameState('guilty_ending');
+        }, 13500);
+
+        return () => {
+          clearTimeout(t1);
+          clearTimeout(t2);
+          clearTimeout(t3);
+          clearTimeout(t4);
+          clearTimeout(t5);
+        };
+      }, [gameState]);
+
+      // --- 'he is dead' Horror Sequence Timer ---
+      useEffect(() => {
+        if (gameState !== 'he_is_dead') return;
+        playHorrorSound();
+
+        const timer = window.setTimeout(() => {
+          setGameState('bad_ending');
+        }, 4000);
+
+        return () => clearTimeout(timer);
+      }, [gameState]);
+
+      // --- Ending 5-Second Auto Return Timer ---
+      useEffect(() => {
+        if (gameState !== 'bad_ending' && gameState !== 'happy_ending' && gameState !== 'guilty_ending') return;
+
+        if (gameState === 'happy_ending') playHappySound();
+        if (gameState === 'guilty_ending') playGavelSound();
+
+        setEndingCountdown(5);
+
+        const interval = window.setInterval(() => {
+          setEndingCountdown((prev) => (prev > 1 ? prev - 1 : 1));
+        }, 1000);
+
+        const returnTimer = window.setTimeout(() => {
+          resetGame();
+        }, 5000);
+
+        return () => {
+          clearInterval(interval);
+          clearTimeout(returnTimer);
+        };
+      }, [gameState]);
+
+      // --- Handlers ---
+      const startGame = () => setGameState('monologue');
+      const startPlaying = () => setGameState('playing');
+
+      const resetGame = () => {
+        setMoney(0);
+        setWeaponIndex(0);
+        setIsShopOpen(false);
+        setClickEffects([]);
+        setDialogueIndex(0);
+        setPistolClicks(0);
+        setEpilogueStep(0);
+        setGameState('intro');
+      };
+
+      const handleMerchantClick = (e) => {
+        if (gameState !== 'playing') return;
+
+        if (currentWeapon.id === 'pistol') {
+          if (pistolClicks === 0) {
+            setPistolClicks(1);
+            setDialogueIndex(1);
+            playTensionThud();
+            setIsHit(true);
+            if (hitTimeoutRef.current) clearTimeout(hitTimeoutRef.current);
+            hitTimeoutRef.current = window.setTimeout(() => setIsHit(false), 180);
+            return;
+          }
+          if (pistolClicks === 1) {
+            setPistolClicks(2);
+            setDialogueIndex(2);
+            playTensionThud();
+            setIsHit(true);
+            if (hitTimeoutRef.current) clearTimeout(hitTimeoutRef.current);
+            hitTimeoutRef.current = window.setTimeout(() => setIsHit(false), 180);
+            return;
+          }
+
+          playGunshotSound();
+          setGameState('epilogue');
+          return;
+        }
+
+        const nextMoney = money + currentWeapon.power;
+        setMoney(nextMoney);
+
+        if (nextMoney >= TARGET_MONEY) {
+          setIsShopOpen(false);
+          if (weaponIndex <= 1) {
+            playHappySound();
+            setGameState('happy_epilogue');
+          } else {
+            playTensionThud();
+            setGameState('guilty_epilogue');
+          }
+          return;
+        }
+
+        setIsHit(true);
+        if (hitTimeoutRef.current) clearTimeout(hitTimeoutRef.current);
+        hitTimeoutRef.current = window.setTimeout(() => setIsHit(false), 140);
+
+        if (Math.random() < 0.25) {
+          setDialogueIndex((prev) => (prev + 1) % currentWeapon.dialogues.length);
+        }
+
+        const rect = e.currentTarget.getBoundingClientRect();
+        const x = e.clientX - rect.left;
+        const y = e.clientY - rect.top;
+
+        const newEffect = {
+          id: clickIdRef.current++,
+          x,
+          y,
+          amount: currentWeapon.power
+        };
+
+        setClickEffects((prev) => [...prev, newEffect]);
+        window.setTimeout(() => {
+          setClickEffects((prev) => prev.filter((effect) => effect.id !== newEffect.id));
+        }, 750);
+      };
+
+      const buyWeapon = (index) => {
+        const weapon = WEAPONS[index];
+        if (money >= weapon.price && weaponIndex === index - 1) {
+          setMoney((prev) => prev - weapon.price);
+          setWeaponIndex(index);
+          setDialogueIndex(0);
+          if (weapon.id === 'pistol') {
+            setPistolClicks(0);
+          }
+          setIsShopOpen(false);
+        }
+      };
+
+      // --- Stage Theme Configuration ---
+      const getTheme = () => {
+        switch (weaponIndex) {
+          case 0:
+            return {
+              bg: 'bg-[#dbeafe]',
+              dotColor: 'rgba(147, 112, 219, 0.16)',
+              border: 'border-[#5b21b6]',
+              signBg: 'bg-white text-[#5b21b6]',
+              poleBg: 'bg-[#fbcfe8]',
+              counterTop: 'bg-[#f5d0fe]',
+              counterBody: 'bg-[#f9a8d4]',
+              bubbleBg: 'bg-white text-[#4c1d95]',
+              nameTag: 'bg-[#5b21b6] text-white',
+              hudBg: 'bg-white text-[#5b21b6]',
+              stroke: '#4c1d95',
+              bowTie: '#f472b6',
+              vignette: 'opacity-0'
+            };
+          case 1:
+            return {
+              bg: 'bg-[#e0e7ff]',
+              dotColor: 'rgba(139, 92, 246, 0.15)',
+              border: 'border-[#5b21b6]',
+              signBg: 'bg-white text-[#5b21b6]',
+              poleBg: 'bg-[#f5d0fe]',
+              counterTop: 'bg-[#e9d5ff]',
+              counterBody: 'bg-[#f0abfc]',
+              bubbleBg: 'bg-white text-[#4c1d95]',
+              nameTag: 'bg-[#6d28d9] text-white',
+              hudBg: 'bg-white text-[#5b21b6]',
+              stroke: '#4c1d95',
+              bowTie: '#f472b6',
+              vignette: 'opacity-0'
+            };
+          case 2:
+            return {
+              bg: 'bg-[#cbd5e1]',
+              dotColor: 'rgba(71, 85, 105, 0.18)',
+              border: 'border-[#334155]',
+              signBg: 'bg-[#f8fafc] text-[#334155]',
+              poleBg: 'bg-[#e2d1d9]',
+              counterTop: 'bg-[#cbd5e1]',
+              counterBody: 'bg-[#d8b4c4]',
+              bubbleBg: 'bg-[#f8fafc] text-[#334155]',
+              nameTag: 'bg-[#334155] text-white',
+              hudBg: 'bg-[#f8fafc] text-[#334155]',
+              stroke: '#1e293b',
+              bowTie: '#db7093',
+              vignette: 'opacity-20'
+            };
+          case 3:
+            return {
+              bg: 'bg-[#475569]',
+              dotColor: 'rgba(15, 23, 42, 0.3)',
+              border: 'border-[#1e293b]',
+              signBg: 'bg-[#cbd5e1] text-[#1e293b]',
+              poleBg: 'bg-[#94a3b8]',
+              counterTop: 'bg-[#64748b]',
+              counterBody: 'bg-[#475569]',
+              bubbleBg: 'bg-[#e2e8f0] text-[#0f172a]',
+              nameTag: 'bg-[#1e293b] text-slate-200',
+              hudBg: 'bg-[#1e293b] text-slate-100',
+              stroke: '#0f172a',
+              bowTie: '#9f1239',
+              vignette: 'opacity-45'
+            };
+          case 4:
+            return {
+              bg: 'bg-[#1f2937]',
+              dotColor: 'rgba(0, 0, 0, 0.45)',
+              border: 'border-[#030712]',
+              signBg: 'bg-[#374151] text-[#e5e7eb]',
+              poleBg: 'bg-[#4b5563]',
+              counterTop: 'bg-[#374151]',
+              counterBody: 'bg-[#1f2937]',
+              bubbleBg: 'bg-[#111827] text-[#d1d5db]',
+              nameTag: 'bg-[#7f1d1d] text-white',
+              hudBg: 'bg-[#111827] text-gray-200',
+              stroke: '#e5e7eb',
+              bowTie: '#7f1d1d',
+              vignette: 'opacity-70'
+            };
+          case 5:
+            return {
+              bg: 'bg-[#18080a]',
+              dotColor: 'rgba(153, 27, 27, 0.25)',
+              border: 'border-[#7f1d1d]',
+              signBg: 'bg-[#2a0a0d] text-[#fca5a5]',
+              poleBg: 'bg-[#3f1116]',
+              counterTop: 'bg-[#2a0a0d]',
+              counterBody: 'bg-[#1a0507]',
+              bubbleBg: 'bg-[#140406] text-[#fecaca]',
+              nameTag: 'bg-[#991b1b] text-white',
+              hudBg: 'bg-[#1f0609] text-red-300',
+              stroke: '#fca5a5',
+              bowTie: '#991b1b',
+              vignette: 'opacity-85'
+            };
+          default:
+            return {
+              bg: 'bg-black',
+              dotColor: 'rgba(127, 29, 29, 0.2)',
+              border: 'border-[#991b1b]',
+              signBg: 'bg-black text-[#ef4444]',
+              poleBg: 'bg-[#1c0505]',
+              counterTop: 'bg-[#140404]',
+              counterBody: 'bg-black',
+              bubbleBg: 'bg-black text-[#ef4444]',
+              nameTag: 'bg-[#7f1d1d] text-red-200',
+              hudBg: 'bg-black text-red-500',
+              stroke: '#ef4444',
+              bowTie: '#450a0a',
+              vignette: 'opacity-95'
+            };
+        }
+      };
+
+      const theme = getTheme();
+
+      const CartIcon = () => (
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+          <circle cx="9" cy="21" r="1" />
+          <circle cx="20" cy="21" r="1" />
+          <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6" />
+        </svg>
+      );
+
+      const CloseIcon = () => (
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+          <line x1="18" y1="6" x2="6" y2="18" />
+          <line x1="6" y1="6" x2="18" y2="18" />
+        </svg>
+      );
+
+      const renderMerchantSVG = (isIntro = false) => {
+        const stroke = isIntro ? '#1e293b' : theme.stroke;
+        const bowColor = isIntro ? '#f472b6' : theme.bowTie;
+        const stage = isIntro ? 0 : weaponIndex;
+
+        return (
+          <svg
+            viewBox="0 0 180 185"
+            className={`w-full h-full overflow-visible transition-transform duration-100 ${
+              isHit
+                ? stage >= 3
+                  ? 'translate-x-2 -rotate-3 scale-95'
+                  : 'scale-105 -translate-y-1'
+                : ''
+            } ${stage >= 5 ? 'animate-tremble' : ''}`}
+          >
+            <circle
+              cx="90"
+              cy="58"
+              r="34"
+              fill={stage >= 4 ? (stage >= 5 ? '#1c0a0c' : '#2d3748') : '#ffffff'}
+              stroke={stroke}
+              strokeWidth="5"
+            />
+
+            {stage <= 1 && (
+              <>
+                <ellipse cx="68" cy="65" rx="6" ry="3.5" fill="#fbcfe8" />
+                <ellipse cx="112" cy="65" rx="6" ry="3.5" fill="#fbcfe8" />
+              </>
+            )}
+
+            {stage === 0 && (
+              <>
+                <path d="M 70 54 Q 77 46 84 54" fill="none" stroke={stroke} strokeWidth="3.5" strokeLinecap="round" />
+                <path d="M 96 54 Q 103 46 110 54" fill="none" stroke={stroke} strokeWidth="3.5" strokeLinecap="round" />
+                <path d="M 76 68 Q 90 80 104 68 Z" fill="#ffffff" stroke={stroke} strokeWidth="3" strokeLinejoin="round" />
+              </>
+            )}
+            {stage === 1 && (
+              <>
+                <path d="M 72 52 L 82 56 L 72 60" fill="none" stroke={stroke} strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />
+                <path d="M 108 52 L 98 56 L 108 60" fill="none" stroke={stroke} strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />
+                <path d="M 79 70 Q 90 77 101 70" fill="none" stroke={stroke} strokeWidth="3" strokeLinecap="round" />
+                <path d="M 124 38 Q 129 46 124 50 Q 119 46 124 38 Z" fill="#60a5fa" />
+              </>
+            )}
+            {stage === 2 && (
+              <>
+                <circle cx="77" cy="54" r="3.5" fill={stroke} />
+                <circle cx="103" cy="54" r="3.5" fill={stroke} />
+                <path d="M 70 46 L 83 49" stroke={stroke} strokeWidth="2.5" strokeLinecap="round" />
+                <path d="M 110 46 L 97 49" stroke={stroke} strokeWidth="2.5" strokeLinecap="round" />
+                <path d="M 78 72 Q 84 68 90 72 T 102 72" fill="none" stroke={stroke} strokeWidth="3" strokeLinecap="round" />
+                <path d="M 124 36 Q 130 46 124 51 Q 118 46 124 36 Z" fill="#38bdf8" />
+              </>
+            )}
+            {stage === 3 && (
+              <>
+                <circle cx="77" cy="54" r="5" fill="#ffffff" stroke={stroke} strokeWidth="2.5" />
+                <circle cx="77" cy="54" r="2" fill={stroke} />
+                <circle cx="103" cy="54" r="5" fill="#ffffff" stroke={stroke} strokeWidth="2.5" />
+                <circle cx="103" cy="54" r="2" fill={stroke} />
+                <path d="M 78 75 Q 90 65 102 75" fill="none" stroke={stroke} strokeWidth="3" strokeLinecap="round" />
+                <line x1="106" y1="64" x2="115" y2="70" stroke="#ef4444" strokeWidth="2.5" strokeLinecap="round" />
+              </>
+            )}
+            {stage === 4 && (
+              <>
+                <path d="M 71 49 L 83 59 M 83 49 L 71 59" stroke={stroke} strokeWidth="3.5" strokeLinecap="round" />
+                <path d="M 97 49 L 109 59 M 109 49 L 97 59" stroke={stroke} strokeWidth="3.5" strokeLinecap="round" />
+                <ellipse cx="90" cy="73" rx="7" ry="6" fill="none" stroke={stroke} strokeWidth="3" />
+                <circle cx="68" cy="66" r="5" fill="#7f1d1d" opacity="0.6" />
+                <line x1="102" y1="32" x2="102" y2="47" stroke="#dc2626" strokeWidth="3" strokeLinecap="round" />
+              </>
+            )}
+            {stage >= 5 && (
+              <>
+                <circle cx="77" cy="54" r="7" fill="#ffffff" stroke={stroke} strokeWidth="2" />
+                <circle cx="77" cy="54" r="2" fill="#000000" />
+                <circle cx="103" cy="54" r="7" fill="#ffffff" stroke={stroke} strokeWidth="2" />
+                <circle cx="103" cy="54" r="2" fill="#000000" />
+                <ellipse cx="90" cy="75" rx="8" ry="10" fill="#000000" stroke={stroke} strokeWidth="2.5" />
+                <line x1="72" y1="30" x2="72" y2="48" stroke="#dc2626" strokeWidth="3" strokeLinecap="round" />
+                <line x1="108" y1="62" x2="108" y2="85" stroke="#dc2626" strokeWidth="3.5" strokeLinecap="round" />
+                <circle cx="65" cy="72" r="3" fill="#dc2626" />
+              </>
+            )}
+
+            <line x1="90" y1="92" x2="90" y2="185" stroke={stroke} strokeWidth="6" strokeLinecap="round" />
+
+            <g transform="translate(90, 108)">
+              <polygon points="0,0 -16,-9 -16,9" fill={bowColor} stroke={stroke} strokeWidth="2.5" strokeLinejoin="round" />
+              <polygon points="0,0 16,-9 16,9" fill={bowColor} stroke={stroke} strokeWidth="2.5" strokeLinejoin="round" />
+              <circle cx="0" cy="0" r="4.5" fill={bowColor} stroke={stroke} strokeWidth="2.5" />
+            </g>
+
+            {isIntro ? (
+              <>
+                <line x1="90" y1="115" x2="25" y2="85" stroke={stroke} strokeWidth="6" strokeLinecap="round" />
+                <line x1="90" y1="115" x2="155" y2="85" stroke={stroke} strokeWidth="6" strokeLinecap="round" />
+              </>
+            ) : stage <= 2 ? (
+              <>
+                <line x1="90" y1="118" x2="48" y2="155" stroke={stroke} strokeWidth="6" strokeLinecap="round" />
+                <line x1="90" y1="118" x2="132" y2="155" stroke={stroke} strokeWidth="6" strokeLinecap="round" />
+              </>
+            ) : (
+              <>
+                <path d="M 90 120 L 58 108 L 65 82" fill="none" stroke={stroke} strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
+                <path d="M 90 120 L 122 108 L 115 82" fill="none" stroke={stroke} strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
+              </>
+            )}
+
+            {stage >= 5 && (
+              <>
+                <circle cx="84" cy="135" r="4" fill="#dc2626" />
+                <circle cx="98" cy="148" r="5" fill="#991b1b" />
+              </>
+            )}
+          </svg>
+        );
+      };
+
+      // ==========================================
+      // EPILOGUE SCREEN (Bad Ending)
+      // ==========================================
+      if (gameState === 'epilogue') {
+        return (
+          <div
+            onClick={() => {
+              if (epilogueStep < 4) {
+                setEpilogueStep((prev) => prev + 1);
+              } else {
+                setGameState('he_is_dead');
+              }
+            }}
+            className="flex flex-col items-center justify-center min-h-screen w-full bg-black text-gray-200 p-8 font-serif cursor-pointer select-none relative overflow-hidden"
+          >
+            <div className="pointer-events-none fixed inset-0 bg-white animate-flash-out z-50" />
+
+            <div className="max-w-2xl text-center space-y-8 text-lg sm:text-xl md:text-2xl leading-relaxed z-10">
+              <p className={`transition-all duration-1000 ${epilogueStep >= 1 ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-3'}`}>
+                결국 방아쇠를 당겼다.
+                <br />
+                쓰러진 상인의 노점에서 20,000$를 챙겨 급히 병원으로 달려갔다.
+              </p>
+
+              <p className={`transition-all duration-1000 ${epilogueStep >= 2 ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-3'}`}>
+                하지만 정밀 검사 끝에 들려온 의사의 말은 충격적이었다.
+              </p>
+
+              <p className={`transition-all duration-1000 text-red-400 font-semibold ${epilogueStep >= 3 ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-3'}`}>
+                시한부 판정은 오진이었다.
+                <br />
+                나는 애초에 그 수술 없이도 충분히 살 수 있는 몸이었다.
+              </p>
+
+              <p className={`transition-all duration-1000 text-gray-400 ${epilogueStep >= 4 ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-3'}`}>
+                결국 나에게 남은 것은 필요 없던 돈과,
+                <br />
+                죄 없는 상인을 죽여버린 살인자라는 사실뿐이었다.
+              </p>
+            </div>
+
+            <p className="fixed bottom-6 text-xs text-gray-600 animate-pulse">
+              화면을 클릭하면 다음 문장으로 넘어갑니다
+            </p>
+          </div>
+        );
+      }
+
+      // ==========================================
+      // 'he is dead' HORROR SCREEN
+      // ==========================================
+      if (gameState === 'he_is_dead') {
+        return (
+          <div className="flex flex-col items-center justify-center min-h-screen w-full bg-black select-none p-6 relative overflow-hidden">
+            <div
+              className="pointer-events-none fixed inset-0 animate-pulse"
+              style={{
+                background: 'radial-gradient(circle, rgba(127,29,29,0.25) 0%, rgba(0,0,0,0.98) 75%)'
+              }}
+            />
+            <h1
+              className="text-6xl sm:text-7xl md:text-9xl font-black text-red-600 tracking-widest text-center animate-glitch-shake z-10"
+              style={{
+                textShadow: '0 0 30px rgba(220, 38, 38, 0.95), -4px 0 0 rgba(127, 29, 29, 0.8), 4px 0 0 rgba(255, 0, 0, 0.6)'
+              }}
+            >
+              he is dead
+            </h1>
+          </div>
+        );
+      }
+
+      // ==========================================
+      // 'bad ending' SCREEN
+      // ==========================================
+      if (gameState === 'bad_ending') {
+        return (
+          <div className="flex flex-col items-center justify-center min-h-screen w-full bg-black select-none p-6 font-serif">
+            <h2
+              className="text-4xl sm:text-5xl md:text-6xl font-bold text-red-800 tracking-[0.25em] uppercase animate-pulse text-center"
+              style={{ textShadow: '0 0 18px rgba(153, 27, 27, 0.7)' }}
+            >
+              bad ending
+            </h2>
+            <p className="mt-8 text-sm text-gray-500">
+              {endingCountdown}초 후 메인 화면으로 돌아갑니다...
+            </p>
+          </div>
+        );
+      }
+
+      // ==========================================
+      // HAPPY EPILOGUE SCREEN
+      // ==========================================
+      if (gameState === 'happy_epilogue') {
+        return (
+          <div
+            onClick={() => {
+              if (epilogueStep < 4) {
+                setEpilogueStep((prev) => prev + 1);
+              } else {
+                setGameState('happy_ending');
+              }
+            }}
+            className="flex flex-col items-center justify-center min-h-screen w-full bg-[#e0f2fe] text-[#312e81] p-8 font-sans cursor-pointer select-none relative overflow-hidden"
+            style={{
+              backgroundImage: 'radial-gradient(rgba(255,255,255,0.7) 2px, transparent 2px)',
+              backgroundSize: '24px 24px'
+            }}
+          >
+            <div className="max-w-2xl text-center space-y-7 text-lg sm:text-xl md:text-2xl font-bold leading-relaxed z-10 bg-white/85 border-4 border-[#f472b6] rounded-3xl p-8 shadow-xl">
+              <p className={`transition-all duration-1000 ${epilogueStep >= 1 ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-3'}`}>
+                드디어 목표 금액인 20,000$를 모두 모았다!
+              </p>
+
+              <p className={`transition-all duration-1000 text-[#db2777] ${epilogueStep >= 2 ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-3'}`}>
+                &ldquo;와, 정말 대단해! 축하해!!
+                <br />
+                어서 병원으로 가서 꼭 건강해지길 바랄게!&rdquo;
+              </p>
+
+              <p className={`transition-all duration-1000 ${epilogueStep >= 3 ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-3'}`}>
+                상인의 따뜻한 배웅을 받으며 병원으로 달려간 나.
+                <br />
+                그런데 정밀 검사 결과, 놀라운 소식이 들려왔다.
+              </p>
+
+              <p className={`transition-all duration-1000 text-emerald-600 ${epilogueStep >= 4 ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-3'}`}>
+                시한부 판정은 오진이었다!
+                <br />
+                나는 상인에게 상처 하나 주지 않았고, 건강하게 새로운 삶을 살게 되었다.
+              </p>
+            </div>
+
+            <p className="fixed bottom-6 text-xs font-bold text-[#6366f1] animate-pulse">
+              화면을 클릭하면 다음 문장으로 넘어갑니다
+            </p>
+          </div>
+        );
+      }
+
+      // ==========================================
+      // HAPPY ENDING SCREEN
+      // ==========================================
+      if (gameState === 'happy_ending') {
+        return (
+          <div
+            className="flex flex-col items-center justify-center min-h-screen w-full select-none p-6 font-sans"
+            style={{
+              backgroundColor: '#fef3c7',
+              backgroundImage: 'radial-gradient(rgba(255,255,255,0.8) 2px, transparent 2px)',
+              backgroundSize: '22px 22px'
+            }}
+          >
+            <div className="bg-white border-[6px] border-[#ff7eb3] rounded-[40px] px-10 py-8 shadow-[0_10px_0_rgba(255,126,179,0.4)] text-center animate-float-slow">
+              <p className="text-sm sm:text-base font-black text-emerald-600 tracking-widest mb-2">
+                ✨ CLEAR ✨
+              </p>
+              <h2 className="text-4xl sm:text-5xl md:text-6xl font-black text-[#ff5c9e] tracking-wider">
+                Happy Ending
+              </h2>
+              <p className="mt-4 text-sm sm:text-base font-bold text-slate-600">
+                누구도 다치지 않은 가장 완벽한 결말!
+              </p>
+            </div>
+            <p className="mt-10 text-sm font-bold text-amber-800">
+              {endingCountdown}초 후 메인 화면으로 돌아갑니다...
+            </p>
+          </div>
+        );
+      }
+
+      // ==========================================
+      // GUILTY EPILOGUE SCREEN
+      // ==========================================
+      if (gameState === 'guilty_epilogue') {
+        return (
+          <div
+            onClick={() => {
+              if (epilogueStep < 4) {
+                setEpilogueStep((prev) => prev + 1);
+              } else {
+                setGameState('guilty_ending');
+              }
+            }}
+            className="flex flex-col items-center justify-center min-h-screen w-full bg-[#0f172a] text-slate-200 p-8 font-serif cursor-pointer select-none relative overflow-hidden"
+          >
+            <div className="max-w-2xl text-center space-y-8 text-lg sm:text-xl md:text-2xl leading-relaxed z-10">
+              <p className={`transition-all duration-1000 ${epilogueStep >= 1 ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-3'}`}>
+                온몸이 상처투성이가 된 상인이 끝내 바닥에 쓰러졌다.
+                <br />
+                숨은 붙어 있었지만, 나는 그 틈을 타 20,000$를 훔쳐 달아났다.
+              </p>
+
+              <p className={`transition-all duration-1000 ${epilogueStep >= 2 ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-3'}`}>
+                병원에서 돌아온 결과는 허무하게도 &lsquo;오진&rsquo;이었다.
+                <br />
+                나는 그날의 끔찍한 기억을 감춘 채 숨죽이며 조용히 살아갔다.
+              </p>
+
+              <p className={`transition-all duration-1000 text-amber-300 ${epilogueStep >= 3 ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-3'}`}>
+                하지만 몇 달 뒤, 내 집 문 앞에 경찰들이 들이닥쳤다.
+                <br />
+                살아남았던 상인이 나를 신고해 결국 재판장에 끌려가고 말았다.
+              </p>
+
+              <p className={`transition-all duration-1000 text-red-400 font-bold ${epilogueStep >= 4 ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-3'}`}>
+                &ldquo;피고인에게 특수상해 및 강도죄로 무기징역을 선고한다.&rdquo;
+              </p>
+            </div>
+
+            <p className="fixed bottom-6 text-xs text-slate-500 animate-pulse">
+              화면을 클릭하면 다음 문장으로 넘어갑니다
+            </p>
+          </div>
+        );
+      }
+
+      // ==========================================
+      // GUILTY ENDING SCREEN
+      // ==========================================
+      if (gameState === 'guilty_ending') {
+        return (
+          <div className="flex flex-col items-center justify-center min-h-screen w-full bg-[#090d16] select-none p-6 font-serif relative overflow-hidden">
+            <div
+              className="pointer-events-none fixed inset-0 opacity-20"
+              style={{
+                backgroundImage: 'repeating-linear-gradient(90deg, #000 0px, #000 18px, transparent 18px, transparent 90px)'
+              }}
+            />
+
+            <div className="z-10 text-center">
+              <p className="text-sm sm:text-base text-slate-400 tracking-[0.3em] mb-3 uppercase">
+                Life Imprisonment
+              </p>
+              <h2
+                className="text-4xl sm:text-5xl md:text-6xl font-bold text-amber-500 tracking-[0.2em] uppercase"
+                style={{ textShadow: '0 0 20px rgba(245, 158, 11, 0.5)' }}
+              >
+                Guilty Ending
+              </h2>
+              <p className="mt-4 text-base sm:text-lg text-slate-300">
+                유죄 엔딩 — 무기징역
+              </p>
+              <p className="mt-10 text-sm text-slate-500">
+                {endingCountdown}초 후 메인 화면으로 돌아갑니다...
+              </p>
+            </div>
+          </div>
+        );
+      }
+
+      // ==========================================
+      // INTRO SCREEN
+      // ==========================================
+      if (gameState === 'intro') {
+        return (
+          <div
+            className="min-h-screen w-full flex flex-col items-center justify-between overflow-hidden select-none relative pt-8 md:pt-12"
+            style={{
+              backgroundColor: '#9ee4ff',
+              backgroundImage: 'radial-gradient(rgba(255,255,255,0.45) 2px, transparent 2px)',
+              backgroundSize: '24px 24px'
+            }}
+          >
+            <div className="absolute top-12 left-6 w-24 h-10 bg-white/70 rounded-full blur-[1px] pointer-events-none" />
+            <div className="absolute top-28 right-8 w-32 h-12 bg-white/70 rounded-full blur-[1px] pointer-events-none" />
+
+            <div className="relative z-10 flex flex-col items-center px-4 animate-float-slow">
+              <div className="bg-white border-[8px] border-[#ff9ec4] rounded-[999px] px-8 py-5 md:px-14 md:py-7 shadow-[0_10px_0_rgba(255,158,196,0.45)]">
+                <h1 className="text-4xl sm:text-5xl md:text-6xl font-black tracking-wider text-[#ff7eb3] drop-shadow-sm text-center">
+                  BLOOD MONEY
+                </h1>
+              </div>
+              <span className="self-end mr-6 -mt-2 text-xl md:text-2xl font-black text-slate-800 tracking-tight rotate-[-3deg] bg-white/80 px-3 py-0.5 rounded-full border-2 border-slate-800">
+                Remake.
+              </span>
+            </div>
+
+            <div className="relative w-full max-w-2xl flex flex-col items-center mt-auto">
+              <div className="w-48 h-48 md:w-56 md:h-56 -mb-6 z-10">
+                {renderMerchantSVG(true)}
+              </div>
+
+              <div className="w-[92%] max-w-xl z-20 flex flex-col items-center">
+                <div className="w-full h-10 bg-[#c4a484] border-4 border-[#5c4033] rounded-t-2xl shadow-inner" />
+                <div className="w-[94%] bg-[#b07d56] border-x-4 border-b-4 border-[#5c4033] pt-8 pb-12 px-6 flex flex-col items-center justify-center shadow-2xl">
+                  <button
+                    onClick={startGame}
+                    className="px-10 py-4 text-2xl font-black text-white bg-[#ff7eb3] hover:bg-[#ff5c9e] active:translate-y-1 border-4 border-[#4c1d95] rounded-full shadow-[0_6px_0_#4c1d95] transition-all cursor-pointer"
+                  >
+                    시작하기!
+                  </button>
+                  <p className="mt-4 text-sm font-bold text-[#fff3e6] opacity-90">
+                    클릭만 하면 돈을 주는 아주 친절한 노점!
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      }
+
+      // ==========================================
+      // MONOLOGUE SCREEN
+      // ==========================================
+      if (gameState === 'monologue') {
+        return (
+          <div
+            onClick={() => setMonologueStep((prev) => Math.min(prev + 1, 4))}
+            className="flex flex-col items-center justify-center min-h-screen w-full bg-black text-gray-200 p-8 font-serif cursor-pointer select-none"
+          >
+            <div className="max-w-2xl text-center space-y-10 text-xl md:text-2xl leading-relaxed">
+              <p className={`transition-all duration-1000 ${monologueStep >= 1 ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-3'}`}>
+                얼마전 시한부 판정을 받았다.
+                <br />
+                2주 뒤면 나는 죽는다고 한다.
+              </p>
+
+              <p className={`transition-all duration-1000 ${monologueStep >= 2 ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-3'}`}>
+                하지만 그를 이겨낼 방법이 하나 있다.
+                <br />
+                <span className="text-red-500 font-bold text-3xl">20000$</span>만 있다면 수술이 가능하다는 것이다.
+              </p>
+
+              <p className={`transition-all duration-1000 ${monologueStep >= 3 ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-3'}`}>
+                하지만 이 돈을 어디서 구하는가?
+              </p>
+            </div>
+
+            <div className={`mt-16 transition-all duration-1000 ${monologueStep >= 4 ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-3 pointer-events-none'}`}>
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  startPlaying();
+                }}
+                className="px-8 py-3 text-lg text-gray-300 border border-gray-600 hover:bg-gray-800 hover:text-white transition-all rounded-lg"
+              >
+                상인에게 다가간다
+              </button>
+            </div>
+
+            {monologueStep < 4 && (
+              <p className="fixed bottom-6 text-xs text-gray-600 animate-pulse">
+                화면을 클릭하면 다음 문장이 바로 나타납니다
+              </p>
+            )}
+          </div>
+        );
+      }
+
+      // ==========================================
+      // PLAYING SCREEN
+      // ==========================================
+      return (
+        <div
+          className={`min-h-screen w-full transition-colors duration-1000 flex flex-col justify-between relative overflow-hidden font-sans select-none ${theme.bg}`}
+          style={{
+            backgroundImage: `radial-gradient(${theme.dotColor} 2px, transparent 2px)`,
+            backgroundSize: '18px 18px'
+          }}
+        >
+          <div
+            className={`pointer-events-none fixed inset-0 transition-opacity duration-1000 z-30 ${theme.vignette}`}
+            style={{
+              background: 'radial-gradient(circle, transparent 35%, rgba(0,0,0,0.92) 100%)'
+            }}
+          />
+
+          <header className="w-full flex justify-between items-start p-4 md:p-6 z-40">
+            <div className={`flex items-center gap-3 px-4 py-2 rounded-full border-4 shadow-md transition-colors duration-700 ${theme.hudBg} ${theme.border}`}>
+              <div className="w-8 h-8 rounded-full bg-current/15 flex items-center justify-center font-black text-lg border-2 border-current">
+                $
+              </div>
+              <div className="flex flex-col leading-tight">
+                <span className="text-xl md:text-2xl font-black font-mono">
+                  {money.toLocaleString()}
+                </span>
+                <span className="text-[11px] font-bold opacity-70">
+                  목표: ${TARGET_MONEY.toLocaleString()}
+                </span>
+              </div>
+            </div>
+
+            <button
+              onClick={() => setIsShopOpen(true)}
+              aria-label="상점 열기"
+              className={`relative p-3 rounded-2xl border-4 shadow-md transition-all cursor-pointer hover:scale-105 active:scale-95 ${theme.hudBg} ${theme.border} ${
+                canAffordNext ? 'animate-bounce ring-4 ring-yellow-400' : ''
+              }`}
+            >
+              <CartIcon />
+              {canAffordNext && (
+                <span className="absolute -top-1.5 -right-1.5 flex h-4 w-4">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-500 opacity-75" />
+                  <span className="relative inline-flex rounded-full h-4 w-4 bg-red-600 border-2 border-white" />
+                </span>
+              )}
+            </button>
+          </header>
+
+          <main className="flex-1 w-full max-w-2xl mx-auto flex flex-col items-center justify-end px-4 pb-4 z-20 relative">
+            <div
+              className={`w-full max-w-xl py-2.5 px-4 rounded-2xl border-4 text-center shadow-lg z-20 transition-all duration-700 ${
+                theme.signBg
+              } ${theme.border} ${weaponIndex >= 4 ? '-rotate-2' : ''}`}
+            >
+              <p className="text-lg sm:text-2xl md:text-3xl font-black tracking-widest uppercase">
+                {currentWeapon.signText}
+              </p>
+            </div>
+
+            <div className="relative w-full max-w-xl flex justify-between items-end px-4 sm:px-8 h-60 sm:h-72">
+              <div className={`w-4 sm:w-5 h-full border-x-4 transition-colors duration-700 ${theme.poleBg} ${theme.border}`} />
+
+              <div className="relative flex flex-col items-center justify-end h-full flex-1">
+                <div className={`mb-1 px-3 py-0.5 rounded-full text-xs font-bold border-2 opacity-85 ${theme.hudBg} ${theme.border}`}>
+                  장비: {currentWeapon.name} {currentWeapon.power > 0 ? `(+$${currentWeapon.power})` : '(치명적)'}
+                </div>
+
+                <div
+                  onClick={handleMerchantClick}
+                  className="relative w-48 h-48 sm:w-56 sm:h-56 cursor-pointer select-none flex items-end justify-center"
+                  title="상인을 클릭하세요"
+                >
+                  {renderMerchantSVG(false)}
+
+                  {clickEffects.map((effect) => (
+                    <div
+                      key={effect.id}
+                      className={`absolute font-black text-2xl pointer-events-none animate-float-up drop-shadow ${
+                        weaponIndex >= 4 ? 'text-red-500' : 'text-emerald-600'
+                      }`}
+                      style={{ left: effect.x - 16, top: effect.y - 24 }}
+                    >
+                      +${effect.amount}
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className={`w-4 sm:w-5 h-full border-x-4 transition-colors duration-700 ${theme.poleBg} ${theme.border}`} />
+            </div>
+
+            <div className="w-full max-w-xl relative z-20">
+              <div className={`w-full h-5 rounded-t-xl border-4 transition-colors duration-700 ${theme.counterTop} ${theme.border}`} />
+
+              <div className={`w-[96%] mx-auto min-h-[120px] rounded-b-2xl border-x-4 border-b-4 p-3 sm:p-4 transition-colors duration-700 relative ${theme.counterBody} ${theme.border}`}>
+                <div className={`relative -mt-6 rounded-3xl border-4 p-4 sm:p-5 shadow-md transition-colors duration-700 ${theme.bubbleBg} ${theme.border}`}>
+                  <div className={`absolute -top-4 left-4 px-4 py-0.5 rounded-xl font-black text-sm tracking-wide -rotate-2 shadow ${theme.nameTag}`}>
+                    상인
+                  </div>
+
+                  <p className="text-sm sm:text-base md:text-lg font-bold leading-snug pt-1">
+                    {currentWeapon.dialogues[dialogueIndex % currentWeapon.dialogues.length]}
+                  </p>
+                </div>
+              </div>
+            </div>
+          </main>
+
+          {isShopOpen && (
+            <div className="fixed inset-0 bg-black/75 z-50 flex items-center justify-center p-4 backdrop-blur-sm">
+              <div
+                className={`w-full max-w-lg rounded-3xl border-4 overflow-hidden shadow-2xl transition-colors ${
+                  weaponIndex >= 3
+                    ? 'bg-zinc-900 border-red-900 text-gray-100'
+                    : 'bg-white border-[#5b21b6] text-[#4c1d95]'
+                }`}
+              >
+                <div
+                  className={`flex justify-between items-center p-4 border-b-4 ${
+                    weaponIndex >= 3 ? 'border-red-950 bg-black/40' : 'border-[#e9d5ff] bg-[#f5d0fe]/40'
+                  }`}
+                >
+                  <h2 className="text-2xl font-black flex items-center gap-2">
+                    <CartIcon /> 상점
+                  </h2>
+                  <button
+                    onClick={() => setIsShopOpen(false)}
+                    className="p-1.5 rounded-full hover:bg-black/10 transition-colors cursor-pointer"
+                  >
+                    <CloseIcon />
+                  </button>
+                </div>
+
+                <div className="p-4 max-h-[65vh] overflow-y-auto space-y-3">
+                  {WEAPONS.map((weapon, idx) => {
+                    if (idx === 0) return null;
+
+                    const isOwned = weaponIndex >= idx;
+                    const canBuy = money >= weapon.price && weaponIndex === idx - 1;
+                    const isLocked = weaponIndex < idx - 1;
+
+                    return (
+                      <div
+                        key={weapon.id}
+                        className={`flex items-center justify-between p-4 rounded-2xl border-2 transition-all ${
+                          isOwned
+                            ? 'border-emerald-500/50 bg-emerald-500/10 opacity-60'
+                            : canBuy
+                            ? 'border-amber-400 bg-amber-400/15 shadow-sm'
+                            : 'border-current/15 bg-black/5 opacity-55'
+                        }`}
+                      >
+                        <div className="pr-3">
+                          <h3 className="font-black text-lg flex items-center gap-2">
+                            {weapon.name}
+                            {isOwned && (
+                              <span className="text-xs bg-emerald-600 px-2 py-0.5 rounded-full text-white font-bold">
+                                보유중
+                              </span>
+                            )}
+                          </h3>
+                          <p className="text-xs sm:text-sm opacity-80 mt-1">
+                            {isLocked ? '??? (이전 장비를 먼저 구매하세요)' : weapon.desc}
+                          </p>
+                          {!isLocked && idx !== 6 && (
+                            <p className="text-xs font-bold text-amber-600 mt-1">
+                              클릭당 +${weapon.power}
+                            </p>
+                          )}
+                        </div>
+
+                        <div className="flex flex-col items-end shrink-0">
+                          <span className="font-mono font-black mb-2 text-lg">
+                            ${weapon.price.toLocaleString()}
+                          </span>
+                          {!isOwned && (
+                            <button
+                              onClick={() => buyWeapon(idx)}
+                              disabled={!canBuy}
+                              className={`px-4 py-2 rounded-xl font-black text-sm transition-all ${
+                                canBuy
+                                  ? 'bg-[#ff7eb3] hover:bg-[#ff5c9e] text-white border-2 border-[#4c1d95] cursor-pointer shadow-sm'
+                                  : 'bg-gray-400/30 text-current/50 cursor-not-allowed'
+                              }`}
+                            >
+                              {isLocked ? '잠김' : '구매'}
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+</body>
+</html>
